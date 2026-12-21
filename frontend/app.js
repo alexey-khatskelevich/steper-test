@@ -101,13 +101,31 @@ function popup(t, body) {
     body;
   modal.showModal();
 }
-function rows(items) {
+async function repeatTransfer(id) {
+  const order = s.orders.find((item) => item.id === id);
+  if (!order || order.kind !== "transfer" || order.state !== "done") {
+    toast("Перевод недоступен");
+    return;
+  }
+  await go(0);
+  const form = $("transfer-form");
+  if (!form) return;
+  form.elements.to.value = String(order.to);
+  form.elements.amount.value = (order.cents / 100).toFixed(2);
+  form.elements.memo.value = order.memo;
+  form.elements.amount.focus();
+}
+function rows(items, withActions = false) {
   return (
     items
       .map((o) => {
         const plus = o.kind === "deposit",
           color = plus ? "green" : "";
-        return `<div class="item between"><div class="row"><div class="icon ${color}">${ic(plus ? 5 : 4)}</div><div><b>${esc(o.name)}</b><small>${when(o.time)} · ${o.id}</small></div></div><div class="money"><b class="${color}">${plus ? "+" : "−"} ${money(o.cents)}</b><small>${{ done: "Выполнено", failed: "Отклонено", pending: "В обработке" }[o.state]}</small></div></div>`;
+        const action =
+          withActions && !plus && o.state === "done"
+            ? `<button class="link" onclick="repeatTransfer('${o.id}')">Повторить</button>`
+            : "";
+        return `<div class="item between"><div class="row"><div class="icon ${color}">${ic(plus ? 5 : 4)}</div><div><b>${esc(o.name)}</b><small>${when(o.time)} · ${o.id}</small>${action}</div></div><div class="money"><b class="${color}">${plus ? "+" : "−"} ${money(o.cents)}</b><small>${{ done: "Выполнено", failed: "Отклонено", pending: "В обработке" }[o.state]}</small></div></div>`;
       })
       .join("") || '<div class="empty">Нет операций</div>'
   );
@@ -177,7 +195,7 @@ async function pay(ev, plus = false) {
 function home() {
   return `<div class="grid"><div class="stack"><div class="hero"><div>Доступный баланс</div><div class="amount">${money(s.balance)}</div><div class="between"><small>Алексей Орлов　 •••• 4082</small><button onclick="deposit()">${ic(6)} Пополнить</button></div></div>
 <div class="card"><div class="between"><h2>Последние операции</h2><button class="link" onclick="go(1)">Все операции →</button></div>${rows(s.orders.slice(0, 4))}</div></div>
-<div class="stack"><form class="card stack" onsubmit="pay(event)"><h2>Новый перевод</h2><label>Получатель<select name="to">${[1, 2, 3, 0].map((i) => '<option value="' + i + '">' + s.people[i] + (i === 0 ? " (вы)" : "") + "</option>").join("")}</select></label>${amountField}<div class="row">${[500, 1000, 2500].map((n) => '<button class="chip" type="button" onclick="this.form.amount.value=' + n + '">' + money(n).replace(",00", "") + "</button>").join("")}</div>
+<div class="stack"><form id="transfer-form" class="card stack" onsubmit="pay(event)"><h2>Новый перевод</h2><label>Получатель<select name="to">${[1, 2, 3, 0].map((i) => '<option value="' + i + '">' + s.people[i] + (i === 0 ? " (вы)" : "") + "</option>").join("")}</select></label>${amountField}<div class="row">${[500, 1000, 2500].map((n) => '<button class="chip" type="button" onclick="this.form.amount.value=' + n + '">' + money(n).replace(",00", "") + "</button>").join("")}</div>
 <label>Сообщение<input name="memo" placeholder="Необязательно"></label><div class="between"><small>Комиссия</small><b>0 ₽</b></div><button class="primary">Перевести ${ic(4)}</button></form>
 <button onclick="ticket()" class="card between"><span class="row">${ic(7)} Обращение № 1042</span><span class="tag">Открыть →</span></button></div></div>`;
 }
@@ -203,7 +221,7 @@ async function historyView() {
     })
     .join(
       "",
-    )}</select><button class="primary">Найти</button></form>${rows(r.items)}
+    )}</select><button class="primary">Найти</button></form>${rows(r.items, true)}
  <div class="between sp"><button ${page <= 1 ? "disabled" : ""} onclick="page--;go(1)">← Назад</button><small>${page} из ${Math.max(1, Math.ceil(r.total / 5))}</small><button ${page * 5 >= r.total ? "disabled" : ""} onclick="page++;go(1)">Далее →</button></div></div>`;
 }
 async function report() {
